@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>your-style.de — Deine persönliche KI-Stilberatung</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fdfcfb;--ink:#1c1a1b;--mut:#6b6668;--acc:#a8234f;--line:#ddd8d8;--soft:#fbeaf0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif}
+.w{max-width:1100px;margin:auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}header .w{display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+.logo,h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;margin:0}
+.logo{font-size:26px}.logo b{color:var(--acc);font-weight:400}
+h1{font-size:clamp(36px,7vw,64px);line-height:1.1;margin:28px 0 8px}h1 em{color:var(--acc)}
+h2{font-size:clamp(26px,4.5vw,38px);line-height:1.15;margin:8px 0 20px}
+.lead{color:var(--mut);margin:0 0 24px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:0;list-style:none;font-size:14px;color:var(--mut)}
+.steps li{padding:6px 12px;border-bottom:2px solid var(--line)}.steps li.on{color:var(--acc);border-color:var(--acc);font-weight:700}
+.lab{font-weight:700;margin:22px 0 10px}.lab small{font-weight:400;color:var(--mut)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
+.chip small{display:block;color:var(--mut);font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+textarea,input[type=number]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.nav{display:flex;gap:12px;margin:28px 0 48px;flex-wrap:wrap}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:13px 24px;font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.err,.ask{border-radius:10px;padding:14px 16px;margin:16px 0}
+.err{background:#fdeef0;color:#b0001f;border:1px solid #f0b3bf}.ask{background:var(--soft);border:1px solid var(--acc)}
+.ov{position:fixed;inset:0;background:rgba(253,252,251,.94);display:none;place-items:center;text-align:center;z-index:9;padding:20px}
+.ov.on{display:grid}.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;margin:0 auto 16px}
+@keyframes s{to{transform:rotate(360deg)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;margin-bottom:40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.img{aspect-ratio:2/3;background:#efebea;display:grid;place-items:center;color:var(--mut);text-align:center;padding:16px}
+.img img{width:100%;height:100%;object-fit:cover;display:block}
+.body{padding:18px}.body p{color:var(--mut);margin:6px 0 14px}
+.it{display:grid;grid-template-columns:90px 1fr;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.it .k{color:var(--acc);font-weight:700}.it small{display:block;color:var(--mut)}
+.it a{color:var(--acc)}.tot{font-weight:700;margin-top:10px}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mut);font-size:14px}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style></head><body>
+<header><div class="w"><span class="logo">your-style<b>.de</b></span><span style="color:var(--mut)">Dein persönlicher Style-Space</span></div></header>
+<main class="w">
+<h1>Dein Stil. <em>Ganz du.</em></h1>
+<p class="lead">Für deinen Alltag, deinen Sport und alles dazwischen. Mit KI, mit Gefühl für dich.</p>
+<ol class="steps" id="steps"></ol><div id="view"></div>
+</main>
+<div class="ov" id="ov" role="status" aria-live="polite"><div><div class="spin"></div><b id="ovt">Deine Looks werden zusammengestellt …</b><p style="color:var(--mut)">Das dauert etwa 10 bis 20 Sekunden.</p></div></div>
+<footer><div class="w">your-style.de · Stil ist persönlich. Deine Beratung auch. © 2026 Your Style</div></footer>
+<script>
+const $=s=>document.querySelector(s);
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?e.className=v:k.startsWith("on")?e.addEventListener(k.slice(2),v):e.setAttribute(k,v);e.append(...c.flat().filter(x=>x!=null));return e};
+const S={step:0,category:"alltag",occasion:"Alltag",styles:[],gender:"Alle / Unisex",colors:[],wishes:"",budget:"",looks:[],error:"",ask:""};
+const OCC=["Alltag","Business","Date Night","Hochzeit","Party & Event","Urlaub"];
+const SPORT=["Fußball","Fitness","Laufen","Basketball","Sportliche Freizeit"];
+const STY=[["Minimalistisch","Clean & zeitlos"],["Elegant","Klassisch & fein"],["Casual","Entspannt & lässig"],["Streetwear","Urban & ausdrucksstark"],["Romantisch","Soft & verspielt"],["Kreativ","Mutig & individuell"]];
+const COL=["Neutrale Farben","Schwarz","Weiß","Beige","Grau","Navy","Braun","Grün","Rot","Pastell","Bunt"];
+const CAT={top:"Oberteil",bottom:"Hose",outer:"Jacke / Mantel",shoes:"Schuhe",accessory:"Accessoire"};
+const LAB=["Dein Stil","Deine Farben","Deine Wünsche","Dein Look"];
+
+function chips(opts,key,multi){
+  const box=h("div",{class:"chips"});
+  opts.forEach(o=>{const v=Array.isArray(o)?o[0]:o;
+    const on=()=>multi?S[key].includes(v):S[key]===v;
+    const b=h("button",{class:"chip",type:"button","aria-pressed":on()},v,Array.isArray(o)?h("small",{},o[1]):null);
+    b.onclick=()=>{if(multi)S[key]=on()?S[key].filter(x=>x!==v):[...S[key],v];else S[key]=v;
+      box.querySelectorAll(".chip").forEach((el,i)=>{const val=Array.isArray(opts[i])?opts[i][0]:opts[i];el.setAttribute("aria-pressed",multi?S[key].includes(val):S[key]===val)})};
+    box.append(b)});
+  return box}
+const lab=(t,s)=>h("div",{class:"lab"},t,s?h("small",{}," "+s):null);
+
+function setCategory(c){S.category=c;S.occasion=c==="sport"?"Fitness":"Alltag";render()}
+function view(){
+  if(S.step===0)return[h("h2",{},"Was macht deinen Stil aus?"),
+    lab("Wofür brauchst du Looks?"),catChips(),
+    lab(S.category==="sport"?"Welche Sportart?":"Für welchen Anlass suchst du einen Look?"),chips(S.category==="sport"?SPORT:OCC,"occasion",false),
+    S.category==="sport"?null:[lab("Welcher Stil fühlt sich nach dir an?","Mehrere möglich"),chips(STY,"styles",true)],
+    lab("Welche Mode möchtest du entdecken?"),chips(["Damen","Herren","Alle / Unisex"],"gender",false)];
+  if(S.step===1)return[h("h2",{},"Welche Farben gefallen dir?"),lab("Mehrere möglich, oder leer lassen für freie Wahl."),chips(COL,"colors",true)];
+  if(S.step===2){const w=h("textarea",{rows:4,maxlength:600,placeholder:"z. B. schwarze Baggy Jeans, Nike-Sneaker, für den Winter, keine engen Hosen …"});w.value=S.wishes;w.oninput=()=>S.wishes=w.value;
+    const b=h("input",{type:"number",min:0,max:10000,placeholder:"z. B. 150"});b.value=S.budget;b.oninput=()=>S.budget=b.value;
+    return[h("h2",{},"Hast du besondere Wünsche?"),lab("Deine Wünsche","optional"),w,lab("Budget pro Look in €","optional"),b]}
+  return results()}
+function catChips(){const box=h("div",{class:"chips"});[["alltag","Mode","Alltag, Business, Events"],["sport","Sport","Fußball, Fitness, Laufen …"]].forEach(([k,t,s])=>{
+  const b=h("button",{class:"chip",type:"button","aria-pressed":S.category===k},t,h("small",{},s));b.onclick=()=>setCategory(k);box.append(b)});return box}
+
+function results(){
+  const out=[h("h2",{},"Dein Look")];
+  if(S.error)out.push(h("div",{class:"err",role:"alert"},S.error));
+  if(S.ask){const a=h("input",{type:"text",maxlength:200,placeholder:"Deine Antwort …"});
+    out.push(h("div",{class:"ask"},h("b",{},S.ask),h("div",{style:"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"},a,h("button",{class:"btn",type:"button",onclick:()=>{if(a.value.trim()){S.wishes=(S.wishes+" "+a.value).trim();generate()}}},"Antworten"))))}
+  const g=h("div",{class:"grid"});
+  S.looks.forEach((l,i)=>{
+    const img=h("div",{class:"img"},"Bild wird erstellt …");l.box=img;
+    const total=l.items.reduce((s,x)=>s+x.price,0);
+    g.append(h("article",{class:"card"},img,h("div",{class:"body"},h("h3",{},l.name),h("p",{},l.description),
+      l.items.map(x=>h("div",{class:"it"},h("span",{class:"k"},CAT[x.category]||x.category),h("span",{},x.name,h("small",{},x.description),
+        h("a",{href:"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(x.name),target:"_blank",rel:"noopener"},x.price?x.price+" € · Ähnliche ansehen":"Ähnliche ansehen")))),
+      h("div",{class:"tot"},"Gesamt ca. "+total+" €"))));
+    loadImage(l)});
+  out.push(g,h("div",{class:"nav"},h("button",{class:"btn ghost",type:"button",onclick:()=>{S.step=2;render()}},"Wünsche ändern"),h("button",{class:"btn",type:"button",onclick:()=>generate(true)},"Neue Looks erstellen")));
+  return out}
+
+async function loadImage(l){
+  const box=l.box;box.textContent="Bild wird erstellt …";
+  try{const r=await fetch("/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:l.imagePrompt})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error);
+    box.textContent="";box.append(h("img",{src:j.image,alt:l.name+": "+l.description}))}
+  catch(e){box.textContent="";box.append(h("div",{},e.message||"Bild nicht verfügbar.",h("br"),h("button",{class:"btn ghost",type:"button",style:"margin-top:10px",onclick:()=>loadImage(l)},"Erneut versuchen")))}}
+
+async function generate(fresh){
+  S.error="";S.ask="";$("#ov").classList.add("on");
+  try{const r=await fetch("/api/outfits",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...S,looks:undefined,fresh:!!fresh})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||"Fehler");
+    S.looks=j.looks;S.ask=j.clarification;S.step=3}
+  catch(e){S.error=e.message==="Failed to fetch"?"Keine Verbindung zum Server. Prüfe deine Internetverbindung.":e.message;S.looks=[];S.step=3}
+  $("#ov").classList.remove("on");render()}
+
+function render(){
+  $("#steps").replaceChildren(...LAB.map((t,i)=>h("li",{class:i===S.step?"on":""},(i+1)+" "+t)));
+  const v=$("#view");v.replaceChildren(...view().flat().filter(Boolean));
+  if(S.step<3)v.append(h("div",{class:"nav"},S.step?h("button",{class:"btn ghost",type:"button",onclick:()=>{S.step--;render()}},"Zurück"):null,
+    h("button",{class:"btn",type:"button",onclick:()=>S.step===2?generate():(S.step++,render())},S.step===2?"Looks erstellen":"Weiter")));
+  window.scrollTo({top:0})}
+render();
+</script></body></html>
