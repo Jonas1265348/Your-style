@@ -1,8 +1,8 @@
 import express from "express";
 import crypto from "crypto";
 
-const KEY = process.env.OPENAI_API_KEY;
-const TEXT_MODEL = process.env.TEXT_MODEL || "gpt-4o-mini";
+const KEY = process.env.GEMINI_API_KEY;
+const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-flash-latest";
 const IMAGE_MODEL = process.env.IMAGE_MODEL || "gpt-image-1";
 const IMAGE_QUALITY = process.env.IMAGE_QUALITY || "low"; // low = günstig
 const app = express();
@@ -43,19 +43,24 @@ function rate(req, res, next) {
   next();
 }
 
-async function openai(path, body) {
-  if (!KEY) throw Object.assign(new Error("Der Server ist noch nicht eingerichtet (OPENAI_API_KEY fehlt)."), { status: 503 });
-  const r = await fetch("https://api.openai.com/v1/" + path, {
+async function gemini(system, user) {
+  if (!KEY) throw Object.assign(new Error("Der Server ist noch nicht eingerichtet (GEMINI_API_KEY fehlt)."), { status: 503 });
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + TEXT_MODEL + ":generateContent", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY },
-    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.9 },
+    }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    console.error("OpenAI-Fehler:", r.status, j.error?.message);
-    throw Object.assign(new Error("Der KI-Dienst ist gerade nicht verfügbar. Bitte versuche es später erneut."), { status: 502 });
+    console.error("Gemini-Fehler:", r.status, j.error?.message);
+    const msg = r.status === 429 ? "Das kostenlose Limit der KI ist gerade erreicht. Bitte versuche es in einer Minute oder morgen erneut." : "Der KI-Dienst ist gerade nicht verfügbar. Bitte versuche es später erneut.";
+    throw Object.assign(new Error(msg), { status: 502 });
   }
-  return j;
+  return j.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "{}";
 }
 
 const SYSTEM = `Du bist eine erfahrene Stylistin. Antworte NUR mit JSON.
@@ -63,7 +68,7 @@ Erstelle genau 5 deutlich verschiedene Looks (unterschiedliche Silhouetten, Farb
 Jeder Look enthält ALLE Kategorien: top (Oberteil), bottom (Hose), outer (Jacke/Mantel), shoes (Schuhe, immer!), accessory (1-2 Accessoires wie Cap, Tasche, Schmuck, Gürtel).
 Wünsche der Person sind verbindlich und gelten für JEDEN Look (Farben, Marken, Schnitte, Jahreszeit, Budget, Eleganz). Ist ein Budget genannt, muss die Summe der Preise (EUR) pro Look darunter liegen.
 Wenn Wünsche sich widersprechen oder etwas Wichtiges fehlt/unmöglich ist, gib stattdessen {"clarification":"kurze Rückfrage auf Deutsch","looks":[]} zurück.
-Format: {"clarification":"","looks":[{"name":"","description":"1-2 Sätze","imagePrompt":"English, full-body photo prompt naming every garment incl. shoes and accessories with colors","items":[{"category":"top|bottom|outer|shoes|accessory","name":"","description":"kurz","price":0}]}]}
+Format: {"clarification":"","looks":[{"name":"","description":"1-2 Sätze","items":[{"category":"top|bottom|outer|shoes|accessory","name":"","description":"kurz","color":"#rrggbb","price":0}]}]}
 Bei Kategorie Sport: sportartgerechte Kleidung (z. B. Trikot, Shorts, Trainingsjacke, Sportschuhe passend zur Sportart).`;
 
 app.post("/api/outfits", rate, async (req, res) => {
@@ -81,13 +86,7 @@ app.post("/api/outfits", rate, async (req, res) => {
     const key = sha(JSON.stringify(inp));
     if (!b.fresh && cache.has(key)) return res.json(cache.get(key));
 
-    const j = await openai("chat/completions", {
-      model: TEXT_MODEL,
-      response_format: { type: "json_object" },
-      temperature: 0.9,
-      messages: [{ role: "system", content: SYSTEM }, { role: "user", content: JSON.stringify(inp) }],
-    });
-    const data = JSON.parse(j.choices[0].message.content);
+    const data = JSON.parse(await gemini(SYSTEM, JSON.stringify(inp)));
     if (data.clarification && !(data.looks || []).length) return res.json({ clarification: clip(data.clarification, 400), looks: [] });
 
     const cats = ["top", "bottom", "outer", "shoes", "accessory"];
@@ -97,7 +96,7 @@ app.post("/api/outfits", rate, async (req, res) => {
         name: clip(l.name, 60),
         description: clip(l.description, 300),
         imagePrompt: clip(l.imagePrompt, 700),
-        items: l.items.map((i) => ({ category: i.category, name: clip(i.name, 80), description: clip(i.description, 140), price: Number(i.price) || 0 })),
+        items: l.items.map((i) => ({ category: i.category, name: clip(i.name, 80), description: clip(i.description, 140), color: clip(i.color, 7), price: Number(i.price) || 0 })),
       }));
     if (looks.length < 4) throw Object.assign(new Error("Die KI-Antwort war unvollständig. Bitte versuche es erneut."), { status: 502 });
     let used = 0;
@@ -115,24 +114,6 @@ app.post("/api/outfits", rate, async (req, res) => {
     res.json(out);
   } catch (e) {
     res.status(e.status || 500).json({ error: e.status ? e.message : "Unerwarteter Fehler. Bitte versuche es erneut." });
-  }
-});
-
-const STYLE = " Photorealistic full-body fashion editorial photo, one model standing, entire outfit from head to shoes clearly visible, soft neutral light-grey studio background, natural daylight, 85mm lens, high-end magazine look, no text, no logos.";
-
-app.post("/api/image", rate, async (req, res) => {
-  try {
-    const prompt = clip(req.body?.prompt, 800);
-    if (prompt.length < 10) return res.status(400).json({ error: "Bildbeschreibung fehlt." });
-    const key = sha(prompt);
-    if (cache.has(key)) return res.json({ image: cache.get(key) });
-    const j = await openai("images/generations", { model: IMAGE_MODEL, prompt: prompt + STYLE, size: "1024x1536", quality: IMAGE_QUALITY, n: 1 });
-    const image = "data:image/png;base64," + j.data[0].b64_json;
-    if (cache.size > 150) cache.delete(cache.keys().next().value);
-    cache.set(key, image);
-    res.json({ image });
-  } catch (e) {
-    res.status(e.status || 500).json({ error: e.status ? e.message : "Bild konnte nicht erstellt werden." });
   }
 });
 

@@ -34,11 +34,16 @@ textarea,input[type=number]{width:100%;font:inherit;padding:12px;border:1px soli
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;margin-bottom:40px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .img{aspect-ratio:2/3;background:#efebea;display:grid;place-items:center;color:var(--mut);text-align:center;padding:16px}
-.img img{width:100%;height:100%;object-fit:cover;display:block}
+.img{aspect-ratio:auto!important;padding:16px 0 0}.img svg{height:300px;max-width:100%}.img img{width:100%;height:100%;object-fit:cover;display:block}
 .body{padding:18px}.body p{color:var(--mut);margin:6px 0 14px}
-.it{display:grid;grid-template-columns:90px 1fr;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
-.it .k{color:var(--acc);font-weight:700}.it small{display:block;color:var(--mut)}
-.it a{color:var(--acc)}.tot{font-weight:700;margin-top:10px}
+.it{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.th{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.btn.sm{padding:6px 12px;font-size:13px;margin-top:6px;text-decoration:none;display:inline-block}
+.cart{border:1px solid var(--line);border-radius:14px;padding:18px;background:#fff;margin-bottom:40px}
+.crow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.shop{margin:12px 0}
+@media(max-width:560px){.crow{grid-template-columns:1fr auto}}
+.it .k{color:var(--acc)}.it a{color:var(--acc)}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mut);font-size:14px}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 </style></head><body>
@@ -81,28 +86,48 @@ function view(){
     lab("Welche Mode möchtest du entdecken?"),chips(["Damen","Herren","Alle / Unisex"],"gender",false)];
   if(S.step===1)return[h("h2",{},"Welche Farben gefallen dir?"),lab("Mehrere möglich, oder leer lassen für freie Wahl."),chips(COL,"colors",true)];
   if(S.step===2){const w=h("textarea",{rows:4,maxlength:600,placeholder:"z. B. schwarze Baggy Jeans, Nike-Sneaker, für den Winter, keine engen Hosen …"});w.value=S.wishes;w.oninput=()=>S.wishes=w.value;
-    const b=h("input",{type:"number",min:0,max:10000,placeholder:"z. B. 150"});b.value=S.budget;b.oninput=()=>S.budget=b.value;
-    return[h("h2",{},"Hast du besondere Wünsche?"),lab("Deine Wünsche","optional"),w,lab("Budget pro Look in €","optional"),b]}
+    const b=h("input",{type:"range",min:0,max:500,step:10,"aria-label":"Budget pro Look in Euro"});b.value=S.budget||0;const o=h("b",{});const show=()=>{o.textContent=+b.value?"bis "+b.value+" €":"kein Limit"};show();b.oninput=()=>{S.budget=b.value;show()};
+    return[h("h2",{},"Hast du besondere Wünsche?"),lab("Deine Wünsche","optional"),w,lab("Budget pro Look","ganz links = kein Limit"),h("div",{style:"margin-bottom:8px"},o),b]}
   return results()}
 function catChips(){const box=h("div",{class:"chips"});[["alltag","Mode","Alltag, Business, Events"],["sport","Sport","Fußball, Fitness, Laufen …"]].forEach(([k,t,s])=>{
   const b=h("button",{class:"chip",type:"button","aria-pressed":S.category===k},t,h("small",{},s));b.onclick=()=>setCategory(k);box.append(b)});return box}
 
+const HEX=/^#[0-9a-f]{6}$/i;
+function fig(l){
+  const c=k=>{const x=(l.items.find(i=>i.category===k)||{}).color;return HEX.test(x||"")?x:"#999999"};
+  const t=c("top"),b=c("bottom"),o=c("outer"),s=c("shoes"),a=c("accessory");
+  return `<svg viewBox="0 0 140 270" role="img" aria-label="Skizze des Looks"><circle cx="70" cy="26" r="16" fill="#e0bfa4"/><rect x="62" y="38" width="16" height="14" fill="#e0bfa4"/><rect x="42" y="50" width="56" height="84" rx="10" fill="${t}"/><rect x="40" y="136" width="27" height="82" rx="8" fill="${b}"/><rect x="73" y="136" width="27" height="82" rx="8" fill="${b}"/><rect x="40" y="128" width="60" height="16" rx="5" fill="${b}"/><rect x="26" y="52" width="20" height="80" rx="10" fill="${o}"/><rect x="94" y="52" width="20" height="80" rx="10" fill="${o}"/><rect x="42" y="50" width="18" height="90" rx="7" fill="${o}"/><rect x="80" y="50" width="18" height="90" rx="7" fill="${o}"/><rect x="34" y="218" width="35" height="16" rx="8" fill="${s}"/><rect x="71" y="218" width="35" height="16" rx="8" fill="${s}"/><circle cx="116" cy="140" r="9" fill="${a}"/><rect x="54" y="8" width="32" height="9" rx="4" fill="${a}" opacity=".9"/></svg>`}
+const cart=[];
+const eur=n=>Number(n).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const price=x=>x.product?x.product.price:x.price;
+function addCart(x){if(x.product&&!cart.some(c=>c.link===x.product.link))cart.push({...x.product,cat:CAT[x.category]||x.category})}
+function drawCart(){const c=$("#cart");if(!c)return;c.replaceChildren(h("h3",{},"Dein Warenkorb"));
+  if(!cart.length){c.append(h("p",{class:"sub"},"Noch leer. Füge einzelne Teile oder ganze Looks hinzu."));return}
+  const by={};cart.forEach(p=>(by[p.shop||"Shop"]??=[]).push(p));
+  Object.entries(by).forEach(([shop,ps])=>c.append(h("div",{class:"shop"},h("b",{},shop),ps.map(p=>h("div",{class:"crow"},h("span",{},p.cat+": "+p.title),h("span",{},eur(p.price)),
+    h("a",{class:"btn sm",href:p.link,target:"_blank",rel:"noopener sponsored"},"Zum Shop"),h("button",{class:"btn ghost sm",type:"button","aria-label":"Entfernen",onclick:()=>{cart.splice(cart.indexOf(p),1);drawCart()}},"✕"))))));
+  c.append(h("div",{class:"tot"},"Gesamt "+eur(cart.reduce((n,p)=>n+p.price,0))),h("p",{class:"sub"},"Bezahlt wird direkt beim jeweiligen Shop. Preise und Verfügbarkeit können sich ändern."))}
+function itemRow(x){const p=x.product;
+  return h("div",{class:"it"},p&&p.image?h("img",{class:"th",src:p.image,alt:p.title,loading:"lazy",referrerpolicy:"no-referrer"}):h("div",{class:"th"}),
+    h("div",{},h("b",{class:"k"},CAT[x.category]||x.category),h("div",{},p?p.title:x.name),
+      h("small",{},p?p.shop+" · "+eur(p.price):"Kein Shop-Treffer · ca. "+eur(x.price)),
+      p?h("button",{class:"btn ghost sm",type:"button",onclick:()=>{addCart(x);drawCart()}},"In den Warenkorb"):h("a",{href:"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(x.name),target:"_blank",rel:"noopener"},"Selbst suchen")))}
 function results(){
   const out=[h("h2",{},"Dein Look")];
   if(S.error)out.push(h("div",{class:"err",role:"alert"},S.error));
   if(S.ask){const a=h("input",{type:"text",maxlength:200,placeholder:"Deine Antwort …"});
     out.push(h("div",{class:"ask"},h("b",{},S.ask),h("div",{style:"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"},a,h("button",{class:"btn",type:"button",onclick:()=>{if(a.value.trim()){S.wishes=(S.wishes+" "+a.value).trim();generate()}}},"Antworten"))))}
+  if(S.looks.length&&!S.shops)out.push(h("div",{class:"err"},"Die Produktsuche ist nicht eingerichtet (SERPAPI_KEY fehlt). Du siehst Vorschläge ohne Shop-Treffer."));
   const g=h("div",{class:"grid"});
-  S.looks.forEach((l,i)=>{
-    const img=h("div",{class:"img"},"Bild wird erstellt …");l.box=img;
-    const total=l.items.reduce((s,x)=>s+x.price,0);
-    g.append(h("article",{class:"card"},img,h("div",{class:"body"},h("h3",{},l.name),h("p",{},l.description),
-      l.items.map(x=>h("div",{class:"it"},h("span",{class:"k"},CAT[x.category]||x.category),h("span",{},x.name,h("small",{},x.description),
-        h("a",{href:"https://www.google.com/search?tbm=shop&q="+encodeURIComponent(x.name),target:"_blank",rel:"noopener"},x.price?x.price+" € · Ähnliche ansehen":"Ähnliche ansehen")))),
-      h("div",{class:"tot"},"Gesamt ca. "+total+" €"))));
-    loadImage(l)});
-  out.push(g,h("div",{class:"nav"},h("button",{class:"btn ghost",type:"button",onclick:()=>{S.step=2;render()}},"Wünsche ändern"),h("button",{class:"btn",type:"button",onclick:()=>generate(true)},"Neue Looks erstellen")));
-  return out}
+  S.looks.forEach(l=>{
+    const img=h("div",{class:"img"});img.innerHTML=fig(l);
+    const total=l.items.reduce((n,x)=>n+price(x),0),lim=+S.budget;
+    g.append(h("article",{class:"card"},img,h("div",{class:"body"},h("h3",{},l.name),h("p",{},l.description),l.items.map(itemRow),
+      h("div",{class:"tot"},"Gesamt "+eur(total)+(lim&&total>lim?" (über deinem Budget)":"")),
+      h("button",{class:"btn",type:"button",style:"margin-top:12px;width:100%",onclick:()=>{l.items.forEach(addCart);drawCart()}},"Ganzen Look in den Warenkorb"))));
+    });
+  out.push(g,h("div",{class:"nav"},h("button",{class:"btn ghost",type:"button",onclick:()=>{S.step=2;render()}},"Wünsche ändern"),h("button",{class:"btn",type:"button",onclick:()=>generate(true)},"Neue Looks erstellen")),h("section",{id:"cart",class:"cart"}));
+  setTimeout(drawCart);return out}
 
 async function loadImage(l){
   const box=l.box;box.textContent="Bild wird erstellt …";
@@ -115,7 +140,7 @@ async function generate(fresh){
   S.error="";S.ask="";$("#ov").classList.add("on");
   try{const r=await fetch("/api/outfits",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...S,looks:undefined,fresh:!!fresh})});
     const j=await r.json();if(!r.ok)throw new Error(j.error||"Fehler");
-    S.looks=j.looks;S.ask=j.clarification;S.step=3}
+    S.looks=j.looks;S.shops=j.shopsConnected;S.ask=j.clarification;S.step=3}
   catch(e){S.error=e.message==="Failed to fetch"?"Keine Verbindung zum Server. Prüfe deine Internetverbindung.":e.message;S.looks=[];S.step=3}
   $("#ov").classList.remove("on");render()}
 
